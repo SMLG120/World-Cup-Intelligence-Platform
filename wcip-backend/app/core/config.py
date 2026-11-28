@@ -62,6 +62,10 @@ class Settings(BaseSettings):
         # connection strings; SQLAlchemy 1.4+ only recognizes `postgresql://`.
         if isinstance(v, str) and v.startswith("postgres://"):
             return "postgresql://" + v[len("postgres://"):]
+        # Supabase/SQLAlchemy docs often use the psycopg 3 dialect name; only
+        # psycopg2 is installed, so map it rather than crash at import.
+        if isinstance(v, str) and v.startswith("postgresql+psycopg://"):
+            return "postgresql+psycopg2://" + v[len("postgresql+psycopg://"):]
         return v
 
     # Per-process SQLAlchemy pool. Supabase's transaction pooler multiplexes
