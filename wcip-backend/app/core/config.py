@@ -58,14 +58,15 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _normalize_database_url(cls, v):
-        # Some Postgres providers (Render included) hand out `postgres://`
-        # connection strings; SQLAlchemy 1.4+ only recognizes `postgresql://`.
-        if isinstance(v, str) and v.startswith("postgres://"):
-            return "postgresql://" + v[len("postgres://"):]
-        # Supabase/SQLAlchemy docs often use the psycopg 3 dialect name; only
-        # psycopg2 is installed, so map it rather than crash at import.
-        if isinstance(v, str) and v.startswith("postgresql+psycopg://"):
-            return "postgresql+psycopg2://" + v[len("postgresql+psycopg://"):]
+        # Pin the driver to psycopg2, the only one installed. Providers hand
+        # out `postgres://` (unknown to SQLAlchemy), and SQLAlchemy 2.1 made
+        # psycopg 3 the default for a bare `postgresql://`, which crashed
+        # Render boots with "No module named 'psycopg'".
+        if not isinstance(v, str):
+            return v
+        for prefix in ("postgres://", "postgresql://", "postgresql+psycopg://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg2://" + v[len(prefix):]
         return v
 
     # Per-process SQLAlchemy pool. Supabase's transaction pooler multiplexes
